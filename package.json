@@ -16,7 +16,11 @@
     "test:tenant": "node scripts/tenantTest.js",
     "test:acceptance": "node scripts/acceptanceTest.js",
     "replay": "node scripts/replayEvent.js",
-    "dlq:read": "node scripts/readDlq.js"
+    "dlq:read": "node scripts/readDlq.js",
+    "lint": "node scripts/checkSyntax.js",
+    "test:api": "newman run postman/DeskFlow.postman_collection.json --env-var baseUrl=${BASE_URL:-http://localhost:3000} --reporters cli,junit --reporter-junit-export newman/report.xml",
+    "setup": "npm install && npm --prefix web install",
+    "start:all": "node scripts/startAll.js"
   },
   "keywords": [
     "saas",
@@ -44,6 +48,7 @@
     "zod": "3.24.1"
   },
   "devDependencies": {
-    "pino-pretty": "13.0.0"
+    "pino-pretty": "13.0.0",
+    "newman": "6.2.1"
   }
 }

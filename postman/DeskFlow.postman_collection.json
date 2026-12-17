@@ -2,10 +2,49 @@
   "info": {
     "_postman_id": "2da90d2d-d06f-4909-a499-fc239b66dc72",
     "name": "DeskFlow API v1",
-    "description": "DeskFlow - multi-tenant support-ticket SaaS backend.\n\nRun `npm run seed` first, then run the folders top to bottom (Collection Runner works). Tokens and ids are stored in collection variables automatically.",
+    "description": "DeskFlow - multi-tenant support-ticket SaaS backend.\n\nRun `npm run seed` first, then run the folders top to bottom (Collection Runner works). Tokens and ids are stored in collection variables automatically.\n\nRun with Newman: `npm run test:api` (expects a freshly seeded database).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
+    {
+      "name": "0. Public",
+      "item": [
+        {
+          "name": "Plans (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/plans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "plans"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const plans = pm.response.json().data;",
+                  "pm.test('Free, Pro and Enterprise', () => pm.expect(plans.map(p => p.name)).to.eql(['Free','Pro','Enterprise']));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "1. Auth",
       "item": [
@@ -492,6 +531,90 @@
               }
             }
           ]
+        },
+        {
+          "name": "Socket token (short-lived, for Socket.IO)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/socket-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "socket-token"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().socketToken;",
+                  "pm.collectionVariables.set('socketToken', t);",
+                  "pm.test('token returned', () => pm.expect(t).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Socket token rejected by REST (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{socketToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('consistent error format', () => { const e = pm.response.json().error; pm.expect(e).to.include.keys('status','code','message','correlationId'); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -888,6 +1011,174 @@
           ]
         },
         {
+          "name": "Change role (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{userId}}",
+                "role"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"customer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('role changed', () => pm.expect(pm.response.json().role).to.eql('customer'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change role - invalid role (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{userId}}",
+                "role"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"superuser\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('consistent error format', () => { const e = pm.response.json().error; pm.expect(e).to.include.keys('status','code','message','correlationId'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "RBAC: agent changes a role (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{userId}}",
+                "role"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{agentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('consistent error format', () => { const e = pm.response.json().error; pm.expect(e).to.include.keys('status','code','message','correlationId'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Delete user",
           "request": {
             "method": "DELETE",
@@ -1152,6 +1443,62 @@
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('X-Cache header present', () => pm.expect(pm.response.headers.get('X-Cache')).to.be.oneOf(['HIT','MISS']));",
                   "console.log('X-Cache:', pm.response.headers.get('X-Cache'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search tickets (q=export)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets?q=export&page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "export"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{agentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().data;",
+                  "pm.test('every result matches the search text', () => rows.forEach(t => pm.expect((t.title + ' ' + t.description).toLowerCase()).to.include('export')));",
+                  "pm.test('paginated', () => pm.expect(pm.response.json().meta).to.include.keys('page','limit','total','totalPages'));"
                 ]
               }
             }
@@ -1506,6 +1853,116 @@
           ]
         },
         {
+          "name": "PATCH /tickets/:id with invalid status (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{agentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"open\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('consistent error format', () => { const e = pm.response.json().error; pm.expect(e).to.include.keys('status','code','message','correlationId'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /tickets/:id status in_progress -> resolved",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{agentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"resolved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('resolved', () => pm.expect(pm.response.json().status).to.eql('resolved'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "RBAC: customer changes status (403)",
           "request": {
             "method": "PATCH",
@@ -1801,6 +2258,94 @@
               }
             }
           ]
+        },
+        {
+          "name": "Customer sees only own tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets?limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const me = pm.collectionVariables.get('customerId');",
+                  "pm.test('all tickets belong to the customer', () => pm.response.json().data.forEach(t => pm.expect(t.customerId).to.eql(me)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown ticket id (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/000000000000000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "000000000000000000000000"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{agentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('consistent error format', () => { const e = pm.response.json().error; pm.expect(e).to.include.keys('status','code','message','correlationId'); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1955,7 +2500,18 @@
             "auth": {
               "type": "noauth"
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status ok/degraded', () => pm.expect(pm.response.json().status).to.be.oneOf(['ok','degraded']));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1989,7 +2545,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"ratelimit@acme.test\",\n  \"password\": \"WrongPassword1\"\n}",
+              "raw": "{\n  \"email\": \"{{rlEmail}}\",\n  \"password\": \"WrongPassword1\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1998,6 +2554,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('rlEmail', `ratelimit.${Date.now()}@acme.test`);"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -2036,7 +2601,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"ratelimit@acme.test\",\n  \"password\": \"WrongPassword1\"\n}",
+              "raw": "{\n  \"email\": \"{{rlEmail}}\",\n  \"password\": \"WrongPassword1\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2083,7 +2648,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"ratelimit@acme.test\",\n  \"password\": \"WrongPassword1\"\n}",
+              "raw": "{\n  \"email\": \"{{rlEmail}}\",\n  \"password\": \"WrongPassword1\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2130,7 +2695,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"ratelimit@acme.test\",\n  \"password\": \"WrongPassword1\"\n}",
+              "raw": "{\n  \"email\": \"{{rlEmail}}\",\n  \"password\": \"WrongPassword1\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2177,7 +2742,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"ratelimit@acme.test\",\n  \"password\": \"WrongPassword1\"\n}",
+              "raw": "{\n  \"email\": \"{{rlEmail}}\",\n  \"password\": \"WrongPassword1\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2224,7 +2789,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"ratelimit@acme.test\",\n  \"password\": \"WrongPassword1\"\n}",
+              "raw": "{\n  \"email\": \"{{rlEmail}}\",\n  \"password\": \"WrongPassword1\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2451,6 +3016,14 @@
     },
     {
       "key": "customerId",
+      "value": ""
+    },
+    {
+      "key": "socketToken",
+      "value": ""
+    },
+    {
+      "key": "rlEmail",
       "value": ""
     }
   ]
