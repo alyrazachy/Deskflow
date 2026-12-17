@@ -3,7 +3,7 @@ import { env } from '../config/env.js';
 import { Tenant, User, RefreshToken } from '../models/index.js';
 import { runWithTenant, runUnscoped } from '../context/tenantContext.js';
 import { AppError, conflict, unauthorized } from '../utils/AppError.js';
-import { signAccessToken, generateRefreshToken, hashToken, newTokenFamily } from '../utils/tokens.js';
+import { signAccessToken, signSocketToken, generateRefreshToken, hashToken, newTokenFamily } from '../utils/tokens.js';
 
 // Used to keep login timing similar whether or not the email exists.
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 10);
@@ -147,6 +147,11 @@ export async function logout(auth, refreshToken, { allDevices = false } = {}) {
     { tokenHash: hashToken(refreshToken), userId: auth.userId, revokedAt: null },
     { $set: { revokedAt: now } }
   );
+}
+
+/** Short-lived token for the Socket.IO handshake (see utils/tokens.js). */
+export function socketToken(auth) {
+  return { socketToken: signSocketToken(auth), expiresIn: env.SOCKET_TOKEN_TTL };
 }
 
 export async function me(auth) {

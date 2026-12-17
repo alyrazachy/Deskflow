@@ -66,7 +66,7 @@ export function createSocketServer(httpServer) {
       (socket.handshake.headers.authorization || '').replace(/^Bearer /, '');
     let claims;
     try {
-      claims = verifyAccessToken(raw);
+      claims = verifyAccessToken(raw, { allowSocket: true });
     } catch (err) {
       const e = new Error('unauthorized');
       e.data = { code: err.name === 'TokenExpiredError' ? 'TOKEN_EXPIRED' : 'INVALID_TOKEN', message: 'A valid access token is required' };

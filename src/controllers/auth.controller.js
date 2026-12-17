@@ -18,6 +18,10 @@ export async function logout(req, res) {
   res.status(204).end();
 }
 
+export function socketToken(req, res) {
+  res.json(authService.socketToken(req.auth));
+}
+
 export async function me(req, res) {
   res.json(await authService.me(req.auth));
 }

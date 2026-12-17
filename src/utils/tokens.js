@@ -11,9 +11,23 @@ export function signAccessToken(user) {
   );
 }
 
-export function verifyAccessToken(token) {
+/**
+ * Very short-lived token used ONLY for the Socket.IO handshake. The web app keeps the
+ * real access/refresh tokens in httpOnly cookies, so browser JavaScript never sees them;
+ * it asks its own server for one of these instead. REST endpoints reject it.
+ */
+export function signSocketToken(auth) {
+  return jwt.sign(
+    { tid: String(auth.tenantId), role: auth.role, name: auth.name, typ: 'socket' },
+    env.JWT_ACCESS_SECRET,
+    { subject: String(auth.userId), expiresIn: env.SOCKET_TOKEN_TTL, issuer: 'deskflow' }
+  );
+}
+
+export function verifyAccessToken(token, { allowSocket = false } = {}) {
   const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { issuer: 'deskflow' });
   if (!payload?.sub || !payload?.tid || !payload?.role) throw new Error('malformed token');
+  if (payload.typ === 'socket' && !allowSocket) throw new Error('socket token cannot be used for the REST API');
   return { userId: payload.sub, tenantId: payload.tid, role: payload.role, name: payload.name };
 }
 

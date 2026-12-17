@@ -12,5 +12,6 @@ router.post('/login', validate({ body: loginSchema }), loginRateLimit, ctrl.logi
 router.post('/refresh', validate({ body: refreshSchema }), ctrl.refresh);
 router.post('/logout', authenticate, validate({ body: refreshSchema }), ctrl.logout);
 router.get('/me', authenticate, ctrl.me);
+router.post('/socket-token', authenticate, ctrl.socketToken);
 
 export default router;
