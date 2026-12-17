@@ -5,8 +5,8 @@ import { pingKafka } from '../kafka/producer.js';
 async function check(fn) {
   const started = Date.now();
   try {
-    await fn();
-    return { status: 'up', latencyMs: Date.now() - started };
+    const r = await fn();
+    return { status: r === 'disabled' ? 'disabled' : 'up', latencyMs: Date.now() - started };
   } catch (err) {
     return { status: 'down', latencyMs: Date.now() - started, error: err.message };
   }

@@ -15,7 +15,8 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
-  app.set('trust proxy', 'loopback');
+  const tp = env.TRUST_PROXY;
+  app.set('trust proxy', /^\d+$/.test(tp) ? Number(tp) : tp === 'true' ? true : tp);
 
   app.use(requestLogger); // correlation id + structured log line for every request
   app.use(

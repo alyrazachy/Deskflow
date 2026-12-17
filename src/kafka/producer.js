@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { kafka, createProducer, ensureTopics, TOPICS } from './kafka.js';
 import { logger } from '../config/logger.js';
 import { withTimeout } from '../utils/timeout.js';
+import { env } from '../config/env.js';
 
 export const EVENT_TYPES = Object.freeze({
   TICKET_CREATED: 'ticket.created',
@@ -33,6 +34,10 @@ function scheduleReconnect(delay = 5000) {
 
 /** Connect in the background; the API starts and serves requests even when Kafka is down. */
 export async function connectProducer() {
+  if (!env.KAFKA_ENABLED) {
+    logger.warn('KAFKA_ENABLED=false - domain events are not published');
+    return;
+  }
   if (producerConnected || connecting || stopped) return;
   connecting = true;
   try {
@@ -70,6 +75,7 @@ export function buildEvent({ type, tenantId, ticketId, payload }) {
  */
 export async function publishEvent(event, { topic = TOPICS.events } = {}) {
   if (!producerConnected) {
+    if (!env.KAFKA_ENABLED) return false;
     logger.warn({ eventId: event.eventId, type: event.type }, 'Kafka down - event not published');
     return false;
   }
@@ -98,6 +104,7 @@ export async function publishEvent(event, { topic = TOPICS.events } = {}) {
 
 /** Readiness probe for Kafka (short timeout, never hangs). */
 export async function pingKafka() {
+  if (!env.KAFKA_ENABLED) return 'disabled';
   if (!adminConnected) {
     await withTimeout(admin.connect(), 1500, 'kafka admin connect');
     adminConnected = true;
