@@ -1,4 +1,4 @@
-# DeskFlow – Multi-Tenant Support-Ticket SaaS Backend
+# DeskFlow – Multi-Tenant Support-Ticket SaaS
 
 DeskFlow lets many companies (**tenants**) manage customer-support tickets on **one shared deployment** while each tenant's data stays completely separated.
 
@@ -15,9 +15,40 @@ DeskFlow lets many companies (**tenants**) manage customer-support tickets on **
 
 Draw.io source: [`docs/architecture.drawio`](docs/architecture.drawio) (exports: `docs/architecture.png`, `docs/architecture.svg`).
 
+> **Monorepo:** the backend (Assignment 3) lives in the repository root, the Next.js web app (Assignment 4) in [`web/`](web/README.md).
+> Deployment guide (Vercel + Render + Atlas + Upstash): [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
+| | URL |
+|---|---|
+| Web (Vercel) | `https://<your-app>.vercel.app` ← fill in after deploying |
+| API (Render) | `https://<your-api>.onrender.com` ← fill in after deploying |
+
+## Full stack in five commands (Assignment 4)
+
+```bash
+cp .env.example .env && cp web/.env.example web/.env.local
+docker compose up -d          # MongoDB, Redis, Kafka
+npm run setup                 # installs the API and the web app
+npm run seed                  # Acme + Globex demo data
+npm run start:all             # API :3000 + web :3001  ->  open http://localhost:3001
+```
+
+Tests: `npm --prefix web test` (Jest) · `npm --prefix web run test:e2e` (Playwright, after `npm --prefix web run test:e2e:install`) · `npm run test:api` (Postman/Newman against the running API, freshly seeded).
+CI (`.github/workflows/ci.yml`) runs lint, type-check, unit tests and the build of the web app, plus the Newman contract tests against a real MongoDB + Redis, on every push.
+
+### Report paragraphs (Assignment 4)
+
+**Backend choice.** The web app reuses the Assignment 3 Express 5 + MongoDB backend, extended with the missing contract endpoints: public `GET /api/v1/plans`, free-text `q` search on `GET /tickets`, `PATCH /users/:id/role` (admin only) and `POST /auth/socket-token`. It already had multi-tenancy, RBAC, the status workflow with 409, one JSON error format, Redis caching and Socket.IO, so the frontend could focus on rendering, UX and tests. For free cloud hosting it runs on Render with MongoDB Atlas and Upstash Redis and `KAFKA_ENABLED=false`; the full stack (with Kafka) runs locally with Docker Compose.
+
+**Tokens.** Access (15 min) and rotating refresh (7 days) tokens are stored only in **httpOnly, SameSite=Lax, Secure** cookies set by Next.js route handlers - never in localStorage and never visible to JavaScript, so XSS cannot steal them and cross-site requests do not carry them. Server Components, the Server Action and a backend-for-frontend proxy (`/api/bff/*`) attach the token on the server. Middleware refreshes expired access tokens; logout revokes the refresh token at the API. The socket connection uses a separate 2-minute token that the API refuses on REST.
+
+**Tenant separation.** The tenant id is never sent by the browser. The API takes it from the verified JWT and a single Mongoose plugin adds it to every query, so another tenant's ticket simply returns 404. Socket events are emitted only to the tenant's staff room, the owning customer and the ticket room; the Redis cache key contains the tenant and the visibility scope; the web app just forwards the user's own token.
+
 ---
 
-## Quick start (5 commands)
+---
+
+## Backend only - quick start (5 commands)
 
 Requires **Node.js 22+** and **Docker Desktop**.
 
@@ -105,7 +136,10 @@ npm run dlq:read
 | GET / PATCH | `/tenants/me` | any / admin | |
 | GET | `/users` | admin, agent | `?role=&page=&limit=` |
 | POST / PATCH / DELETE | `/users[/:id]` | admin | |
-| GET | `/tickets` | any (customer: own only) | `?status=&priority=&assignee=<id>|me|unassigned&page=&limit=&sort=` · **cached**, `X-Cache` |
+| GET | `/plans` | public | Free, Pro, Enterprise pricing plans |
+| POST | `/auth/socket-token` | any | 2-minute token for the Socket.IO handshake only |
+| PATCH | `/users/:id/role` | admin | `{ "role": "agent" }` - revokes the user's sessions |
+| GET | `/tickets` | any (customer: own only) | `?q=&status=&priority=&assignee=<id>|me|unassigned&page=&limit=&sort=` · **cached**, `X-Cache` |
 | POST | `/tickets` | any | customer: for self; staff: `customerId` required |
 | GET | `/tickets/:id` | any (ownership) | |
 | PATCH | `/tickets/:id` | admin, agent | title, description, priority, assigneeId, status |
