@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web - lint, type-check, unit tests, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      # no API during CI: the pricing page falls back to default plans at build time
+      API_URL: http://localhost:3000
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Type-check
+        run: npm run typecheck
+      - name: Unit tests (Jest + React Testing Library)
+        run: npm test -- --ci
+      - name: Build
+        run: npm run build
+
+  api:
+    name: API - syntax check + Postman/Newman contract tests
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7.0.16
+        ports: ["27017:27017"]
+      redis:
+        image: redis:7.4.2-alpine
+        ports: ["6379:6379"]
+    env:
+      MONGO_URI: mongodb://localhost:27017/deskflow
+      REDIS_URL: redis://localhost:6379
+      KAFKA_ENABLED: "false"
+      JWT_ACCESS_SECRET: ci-only-secret-not-used-anywhere-else-123456
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Lint (syntax check)
+        run: npm run lint
+      - name: Seed database
+        run: npm run seed
+      - name: Start API
+        run: |
+          npm start > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/health/live && break; sleep 1; done
+      - name: Newman (API contract)
+        run: npm run test:api
+      - name: API log
+        if: always()
+        run: tail -n 100 api.log
