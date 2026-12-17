@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DeskFlow - Socket test client</title>
+  <style>
+    :root { --bg:#0f172a; --panel:#111827; --line:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --accent:#38bdf8; --ok:#22c55e; --bad:#ef4444; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:12px 18px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; }
+    header h1 { font-size:16px; margin:0; }
+    #status { padding:2px 10px; border-radius:999px; font-size:12px; background:#374151; }
+    #status.on { background:#14532d; color:#bbf7d0; } #status.off { background:#7f1d1d; color:#fecaca; }
+    main { display:grid; grid-template-columns: 320px 1fr; gap:12px; padding:12px; }
+    section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px; }
+    h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; }
+    label { display:block; font-size:12px; color:var(--muted); margin:6px 0 2px; }
+    input, select, button { width:100%; padding:7px 9px; border-radius:6px; border:1px solid #374151; background:#0b1220; color:var(--text); font:inherit; }
+    button { background:var(--accent); color:#0b1220; border:none; font-weight:600; cursor:pointer; margin-top:8px; }
+    button.secondary { background:#374151; color:var(--text); }
+    .row { display:flex; gap:6px; } .row > * { flex:1; }
+    #log { height:430px; overflow:auto; font:12px/1.5 ui-monospace, Menlo, Consolas, monospace; background:#0b1220; border-radius:6px; padding:8px; }
+    .ev { border-bottom:1px dashed #1f2937; padding:3px 0; white-space:pre-wrap; word-break:break-word; }
+    .ev .t { color:var(--muted); } .ev .n { color:var(--accent); font-weight:600; } .ev.err .n { color:var(--bad); } .ev.sys .n { color:var(--ok); }
+    ul { list-style:none; margin:0; padding:0; } li { padding:3px 0; border-bottom:1px solid var(--line); }
+    #typing { min-height:18px; color:#fbbf24; font-size:12px; }
+    .muted { color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>DeskFlow · Socket.IO test client</h1>
+    <span id="status" class="off">disconnected</span>
+    <span id="who" class="muted"></span>
+  </header>
+  <main>
+    <div>
+      <section>
+        <h2>1 · Login (REST)</h2>
+        <label for="preset">Seeded user</label>
+        <select id="preset">
+          <option value="customer1@acme.test">Acme · customer1</option>
+          <option value="agent1@acme.test">Acme · agent1</option>
+          <option value="admin@acme.test">Acme · admin</option>
+          <option value="agent1@globex.test">Globex · agent1</option>
+          <option value="admin@globex.test">Globex · admin</option>
+          <option value="customer1@globex.test">Globex · customer1</option>
+        </select>
+        <label for="email">Email</label><input id="email" value="customer1@acme.test" />
+        <label for="password">Password</label><input id="password" type="password" value="Password123!" />
+        <div class="row"><button id="loginBtn">Login &amp; connect</button><button id="disconnectBtn" class="secondary">Disconnect</button></div>
+      </section>
+      <section>
+        <h2>2 · Open a ticket</h2>
+        <label for="ticketId">Ticket id</label><input id="ticketId" placeholder="24-char id (from snapshot below)" />
+        <div class="row"><button id="joinBtn">Join room</button><button id="leaveBtn" class="secondary">Leave</button></div>
+        <button id="typingBtn" class="secondary">Send ticket:typing</button>
+        <div id="typing"></div>
+      </section>
+      <section>
+        <h2>3 · Quick REST actions</h2>
+        <label for="newTitle">New ticket title (customer)</label><input id="newTitle" value="My printer is on fire" />
+        <button id="createBtn">POST /tickets</button>
+        <label for="newStatus">Change status of the ticket above (staff)</label>
+        <select id="newStatus"><option>in_progress</option><option>resolved</option><option>closed</option><option>open</option></select>
+        <button id="statusBtn" class="secondary">PATCH /tickets/:id/status</button>
+      </section>
+      <section>
+        <h2>Online agents</h2>
+        <ul id="agents"><li class="muted">-</li></ul>
+      </section>
+    </div>
+    <div>
+      <section>
+        <h2>Events &amp; acknowledgements</h2>
+        <div id="log"></div>
+      </section>
+      <section>
+        <h2>Latest snapshot (sync:state ack)</h2>
+        <ul id="tickets"><li class="muted">Connect to receive a snapshot</li></ul>
+      </section>
+    </div>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/socket-test.js"></script>
+</body>
+</html>
