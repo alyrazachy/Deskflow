@@ -69,5 +69,26 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --describe --topic ticket.events
     restart: "no"
 
+  # Optional: the API itself in a container -> `docker compose --profile full up -d --build`
+  api:
+    profiles: ["full"]
+    build: .
+    container_name: deskflow-api
+    ports:
+      - "3000:3000"
+    environment:
+      MONGO_URI: mongodb://mongo:27017/deskflow
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:19092
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-access-secret-at-least-32-characters}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+
 volumes:
   mongo-data:

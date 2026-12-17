@@ -1,0 +1,7 @@
+node_modules
+web
+.git
+.env
+newman
+docs
+postman

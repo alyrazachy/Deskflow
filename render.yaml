@@ -1,0 +1,26 @@
+# Render Blueprint for the DeskFlow API (free web service).
+# MongoDB -> MongoDB Atlas (free M0), Redis -> Upstash (free). Kafka is optional:
+# with KAFKA_ENABLED=false the API runs without domain events (readiness shows "disabled").
+services:
+  - type: web
+    name: deskflow-api
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: KAFKA_ENABLED
+        value: "false"
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false   # mongodb+srv://... from Atlas
+      - key: REDIS_URL
+        sync: false   # rediss://... from Upstash
+      - key: CORS_ORIGIN
+        sync: false   # https://<your-app>.vercel.app
