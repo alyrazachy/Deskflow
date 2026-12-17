@@ -31,6 +31,8 @@ export const listTicketsQuery = z.object({
   priority: priority.optional(),
   // an agent/admin id, "me" or "unassigned"
   assignee: z.union([objectId, z.literal('me'), z.literal('unassigned')]).optional(),
+  // free-text search in title and description
+  q: z.string().trim().max(100).optional().transform((v) => (v ? v : undefined)),
   sort: z.enum(['createdAt', '-createdAt', 'updatedAt', '-updatedAt', 'priority', '-priority']).default('-createdAt'),
 });
 

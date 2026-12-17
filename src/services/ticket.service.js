@@ -18,6 +18,21 @@ import { isStaff } from '../middleware/auth.js';
  * Tenant isolation is NOT handled here - the tenantScope plugin adds tenantId to every query.
  */
 
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Adds { customer: {id,name}, assignee: {id,name} } to tickets (one tenant-scoped query). */
+async function withPeople(tickets) {
+  const ids = [...new Set(tickets.flatMap((t) => [t.customerId, t.assigneeId]).filter(Boolean).map(String))];
+  if (!ids.length) return tickets;
+  const users = await User.find({ _id: { $in: ids } }).select('name email role').lean();
+  const byId = new Map(users.map((u) => [String(u._id), { id: String(u._id), name: u.name, role: u.role }]));
+  return tickets.map((t) => ({
+    ...t,
+    customer: byId.get(String(t.customerId)) ?? null,
+    assignee: t.assigneeId ? byId.get(String(t.assigneeId)) ?? null : null,
+  }));
+}
+
 /** Extra filter that limits a customer to their own tickets. */
 export function ownershipFilter(auth) {
   return auth.role === 'customer' ? { customerId: auth.userId } : {};
@@ -98,6 +113,10 @@ export async function listTickets(auth, query) {
   if (query.assignee === 'unassigned') filter.assigneeId = null;
   else if (query.assignee === 'me') filter.assigneeId = auth.userId;
   else if (query.assignee) filter.assigneeId = query.assignee;
+  if (query.q) {
+    const rx = new RegExp(escapeRegex(query.q), 'i');
+    filter.$or = [{ title: rx }, { description: rx }];
+  }
 
   const sortField = query.sort.replace('-', '');
   const sort = { [sortField]: query.sort.startsWith('-') ? -1 : 1, _id: -1 };
@@ -106,7 +125,7 @@ export async function listTickets(auth, query) {
     Ticket.find(filter).select('-statusHistory').sort(sort).skip(p.skip).limit(p.limit),
     Ticket.countDocuments(filter),
   ]);
-  return { data: rows.map((r) => r.toJSON()), meta: pageMeta(p, total) };
+  return { data: await withPeople(rows.map((r) => r.toJSON())), meta: pageMeta(p, total) };
 }
 
 /** 404 for: unknown id, another tenant's ticket (plugin), or another customer's ticket (ownership). */
@@ -117,7 +136,8 @@ export async function getTicketDoc(auth, id) {
 }
 
 export async function getTicket(auth, id) {
-  return (await getTicketDoc(auth, id)).toJSON();
+  const [ticket] = await withPeople([(await getTicketDoc(auth, id)).toJSON()]);
+  return ticket;
 }
 
 export async function updateTicket(auth, id, changes) {

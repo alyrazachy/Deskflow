@@ -11,7 +11,7 @@ apiV1.get('/', (_req, res) =>
   res.json({
     name: 'DeskFlow API',
     version: 'v1',
-    resources: ['/auth', '/tenants/me', '/users', '/tickets', '/tickets/:id/comments', '/stats', '/audit'],
+    resources: ['/plans', '/auth', '/tenants/me', '/users', '/tickets', '/tickets/:id/comments', '/stats', '/audit'],
   })
 );
 apiV1.use('/auth', authRoutes);
