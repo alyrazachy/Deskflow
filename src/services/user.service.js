@@ -44,6 +44,15 @@ export async function updateUser(auth, id, changes) {
   return user;
 }
 
+export async function changeRole(auth, id, role) {
+  if (id === auth.userId) throw badRequest('You cannot change your own role');
+  const user = await User.findByIdAndUpdate(id, { $set: { role } }, { new: true, runValidators: true });
+  if (!user) throw notFound('User');
+  // the role is inside the user's JWTs: force a fresh login on every device
+  await RefreshToken.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  return user;
+}
+
 export async function deleteUser(auth, id) {
   if (id === auth.userId) throw badRequest('You cannot delete yourself');
   const user = await User.findOneAndDelete({ _id: id });

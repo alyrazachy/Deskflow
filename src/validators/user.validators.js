@@ -17,6 +17,8 @@ export const updateUserSchema = z
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Provide at least one field to update' });
 
+export const roleSchema = z.object({ role: z.enum(['admin', 'agent', 'customer']) });
+
 export const listUsersQuery = z.object({
   ...paginationQuery,
   role: z.enum(['admin', 'agent', 'customer']).optional(),
