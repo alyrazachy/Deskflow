@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { API_URL } from '@/lib/config';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/constants';
 import { accessCookie, refreshCookie, refreshTokens, clearedCookies } from '@/lib/tokens';
+import { checkSameOrigin, jsonError } from '@/lib/http';
+import { decodeJwt, isExpired } from '@/lib/jwt';
 
 /**
  * Backend-for-frontend proxy: /api/bff/<path> -> <API_URL>/api/v1/<path>
@@ -30,9 +32,27 @@ async function handler(req: NextRequest, { params }: Ctx) {
   if (BLOCKED.test(path)) {
     return NextResponse.json({ error: { status: 404, code: 'NOT_FOUND', message: 'Not found' } }, { status: 404 });
   }
-  const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await req.text();
+  // A4: CSRF defence - state-changing calls must come from our own origin
+  const crossSite = checkSameOrigin(req);
+  if (crossSite) return crossSite;
+
   let access = req.cookies.get(ACCESS_COOKIE)?.value;
   const refresh = req.cookies.get(REFRESH_COOKIE)?.value;
+
+  // A4: authorization in the Route Handler itself, not only in middleware (the middleware
+  // matcher does not even cover /api/*). No credentials -> 401 here; nothing is forwarded.
+  if (!access && !refresh) {
+    return jsonError(401, 'UNAUTHORIZED', 'Authentication required');
+  }
+  // Managing users is admin-only. The claim is only decoded here (the API verifies the
+  // signature and checks the role again), but a non-admin is stopped before the API call.
+  // Agents may still GET /users to pick an assignee.
+  const role = decodeJwt(access)?.role;
+  if (/^users(\/|$)/.test(path) && req.method !== 'GET' && access && !isExpired(access, 0) && role !== 'admin') {
+    return jsonError(403, 'FORBIDDEN', 'Only admins can manage users');
+  }
+
+  const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await req.text();
 
   let res: Response;
   try {
