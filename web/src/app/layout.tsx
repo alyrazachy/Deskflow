@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Providers } from '@/components/Providers';
+import { SiteFooter } from '@/components/SiteFooter';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -12,8 +13,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // suppressHydrationWarning: next-themes sets the class on <html> before React hydrates
     <html lang="en" suppressHydrationWarning>
-      <body>
+      <body className="flex min-h-dvh flex-col">
         <Providers>{children}</Providers>
+        <SiteFooter />
       </body>
     </html>
   );

@@ -11,7 +11,7 @@ import { LiveIndicator } from './RealtimeProvider';
 export function AppShell({ session, children }: { session: Session; children: ReactNode }) {
   const { user, tenant } = session;
   return (
-    <div className="min-h-dvh">
+    <div className="flex-1">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
           <MobileMenu role={user.role} />
