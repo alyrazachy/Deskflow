@@ -38,8 +38,13 @@ export async function parseJsonBody<S extends z.ZodTypeAny>(
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
+    // fieldErrors: per-field problems; formErrors: object-level ones such as unrecognised keys (.strict())
+    const { fieldErrors, formErrors } = parsed.error.flatten();
     return {
-      response: jsonError(400, 'VALIDATION_ERROR', 'Request validation failed', parsed.error.flatten().fieldErrors),
+      response: jsonError(400, 'VALIDATION_ERROR', 'Request validation failed', {
+        ...fieldErrors,
+        ...(formErrors.length > 0 && { _request: formErrors }),
+      }),
     };
   }
   return { data: parsed.data };
